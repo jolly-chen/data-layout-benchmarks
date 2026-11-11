@@ -73,6 +73,11 @@ def main():
     check("VALIDATION FAILED" not in result.stderr, f"validation failed:\n{result.stderr}")
     benchmarks = json.loads(result.stdout)["benchmarks"] if result.returncode == 0 else []
     check(len(benchmarks) == len(names), f"{len(benchmarks)} results for {len(names)} benchmarks")
+    sizes = {}  # (kernel, target_bytes) -> problem sizes of its layouts
+    for b in benchmarks:
+        sizes.setdefault((b["name"].split("_", 1)[0], b["target_bytes"]), set()).add(b["problem_size"])
+    for (kernel, target), found in sizes.items():
+        check(len(found) == 1, f"{kernel} with target {target} has different problem sizes {sorted(found)}")
     for b in benchmarks:
         check(0 < b["problem_size"] and b["bytes_for_all"] <= b["target_bytes"],
               f"{b['name']}: n={b['problem_size']} uses {b['bytes_for_all']} of {b['target_bytes']} bytes")

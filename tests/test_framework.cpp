@@ -86,13 +86,16 @@ template <class K>
 void TestProblemSize() {
   std::printf("Running TestProblemSize<%s>...\n", K::name.data());
   for (size_t target : {size_t{32768}, size_t{33554432}}) {
+    // The problem size is common for all layouts and is as close as possible
+    // to the target byte size, but never larger.
+    const size_t n = bench::ProblemSize<K>(target, alignment);
+    bool next_too_large = false;
     ForEachLayout<Particle>([&]<class C>() {
-      size_t n = bench::ProblemSize<K, C>(target, alignment);
       size_t bytes = K::template bytes_for_all<C>(n, alignment);
-      size_t next = K::template bytes_for_all<C>(n + 1, alignment);
-      CHECK(n > 0 && bytes <= target && next > target,
-            "{} target {}: n={} uses {} bytes, n+1 uses {}", C::to_string(), target, n, bytes, next);
+      CHECK(bytes <= target, "{} target {}: common n={} uses {} bytes", C::to_string(), target, n, bytes);
+      next_too_large |= K::template bytes_for_all<C>(n + 1, alignment) > target;
     });
+    CHECK(n > 0 && next_too_large, "target {}: common n={} is not the largest that fits every layout", target, n);
   }
 }
 

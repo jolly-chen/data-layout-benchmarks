@@ -226,13 +226,21 @@ void BM_Generic(benchmark::State &state, size_t n, size_t target_bytes) {
 }
 
 /* Register benchmark K for every generated layout of K::value_type and every
- * target size, and reserve the input data it needs. */
+ * target size, and reserve the input data it needs. For each target, all
+ * layouts get the same number of elements. */
 template <bench::BenchmarkDescriptor K>
 void Register(const std::vector<size_t> &target_bytes) {
+  std::vector<size_t> sizes;
+  for (size_t target : target_bytes) {
+    sizes.push_back(bench::ProblemSize<K>(target, Alignment));
+  }
   ForEachLayout<typename K::value_type>([&]<class C>() {
     static_assert(bench::BenchmarkFor<K, C>, "benchmark descriptor does not support this layout");
-    for (size_t target : target_bytes) {
-      const size_t n = bench::ProblemSize<K, C>(target, Alignment);
+    for (size_t t = 0; t < target_bytes.size(); ++t) {
+      const size_t n = sizes[t];
+      const size_t target = target_bytes[t];
+      // Reserved inside the layout loop so nothing is reserved for a struct
+      // without layouts
       datasets.Reserve<typename K::value_type>(n, K::num_inputs);
       benchmark::RegisterBenchmark(std::string(K::name) + "_" + C::to_string(), BM_Generic<K, C>, n, target)
           ->Unit(benchmark::kMillisecond);

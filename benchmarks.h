@@ -11,6 +11,7 @@
 #include <cmath>
 #include <iostream>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <span>
 #include <string_view>
@@ -182,6 +183,20 @@ size_t ProblemSize(size_t target_bytes, size_t alignment) {
     }
   }
   return lo;
+}
+
+/* Largest number of elements for which the containers of K take up at most
+ * target_bytes with every generated layout of K::value_type, so that all
+ * layouts run on the same number of elements. */
+template <BenchmarkDescriptor K>
+size_t ProblemSize(size_t target_bytes, size_t alignment) {
+  std::optional<size_t> n;
+  ForEachLayout<typename K::value_type>([&]<class C>() {
+    static_assert(BenchmarkFor<K, C>, "benchmark descriptor does not support this layout");
+    const size_t n_c = ProblemSize<K, C>(target_bytes, alignment);
+    n = n ? std::min(*n, n_c) : n_c;
+  });
+  return n.value_or(0);
 }
 
 /* Copy the first c.size() elements of src into c. */
