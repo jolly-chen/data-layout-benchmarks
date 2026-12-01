@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.17)
 
 project(data_layout_benchmarks)
 
@@ -36,6 +36,10 @@ add_benchmark_driver(main ${PROJECT_SOURCE_DIR}/layouts/generated)
 # layouts into the build directory.
 option(BUILD_TESTS "Build the tests in tests/" OFF)
 if (BUILD_TESTS)
+    # Arguments of the ctest run by `make test`, so failed tests print their
+    # gtest messages. A plain `ctest` call does not see this; pass the flag or
+    # set CTEST_OUTPUT_ON_FAILURE=1 there.
+    set(CMAKE_CTEST_ARGUMENTS --output-on-failure)
     enable_testing()
     add_subdirectory(tests)
 endif()

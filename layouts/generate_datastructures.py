@@ -511,7 +511,7 @@ def write_test_partitions(output_dir):
     members = [("int", "x"), ("double", "y"), ("float", "z"), ("char", "w")]
 
     f = io.StringIO()
-    p_list = [[[0, 1], [2, 3]], [[0], [1], [2], [3]], [[0], [1], [2, 3]]]
+    p_list = [[[0, 1], [3, 2]], [[0], [1], [2], [3]], [[0], [1], [2, 3]]]
     s_list = []
 
     for partition in p_list:

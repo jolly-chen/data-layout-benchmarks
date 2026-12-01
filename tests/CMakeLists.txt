@@ -6,6 +6,19 @@
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+# GoogleTest with gmock, always built from source with the compiler of this
+# project rather than taken from an installation: installed packages often lack
+# gmock (e.g. Ubuntu's libgtest-dev), and may be built against an older
+# libstdc++. It is downloaded unless FETCHCONTENT_SOURCE_DIR_GOOGLETEST points
+# at a local checkout.
+include(FetchContent)
+FetchContent_Declare(googletest
+    URL https://github.com/google/googletest/releases/download/v1.17.0/googletest-1.17.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+include(GoogleTest)
+
 set(GENERATOR ${PROJECT_SOURCE_DIR}/layouts/generate_datastructures.py)
 set(PARTICLE_SPEC ${PROJECT_SOURCE_DIR}/layouts/specs/particle.spec)
 set(CELL_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/plugin/cell.spec)
@@ -36,7 +49,11 @@ function(add_framework_test target layouts_dir layouts_target)
     target_include_directories(${target} BEFORE PRIVATE ${layouts_dir})
     target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/layouts)
     target_compile_definitions(${target} PRIVATE TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-    add_test(NAME ${target} COMMAND ${target})
+    target_link_libraries(${target} PRIVATE GTest::gmock GTest::gtest_main)
+    # One ctest test per gtest case. PRE_TEST lists the cases when ctest runs
+    # rather than after linking, so building does not need the runtime of the
+    # reflection compiler on LD_LIBRARY_PATH.
+    gtest_discover_tests(${target} TEST_PREFIX "${target}." DISCOVERY_MODE PRE_TEST)
 endfunction()
 
 # Containers store each partition contiguously and aligned

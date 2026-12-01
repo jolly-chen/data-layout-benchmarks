@@ -39,6 +39,7 @@ To compile the benchmarks, you need to have the following installed:
  - A C++ compiler with support for C++26 reflection ([P2996](https://wg21.link/p2996)), e.g., GCC 16.
  - [google benchmark](https://github.com/google/benchmark) (1.9.3 or newer), used to run the benchmarks and report results.
  - [Likwid](https://github.com/rrze-hpc/likwid), used to determine CPU cache size to automatically set the problem size of the benchmarks.
+ - [GoogleTest](https://github.com/google/googletest) with gmock, only for the tests (`-DBUILD_TESTS=ON`). It is downloaded and built with the project's compiler when configuring; set `-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=<path>` to use a local checkout instead.
  - Python 3 with numpy, to generate the layouts (`layouts/generate_datastructures.py`).
 
 The containers must be generated before compiling (see below). The following commands are needed to compile:
