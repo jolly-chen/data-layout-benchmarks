@@ -1,53 +1,40 @@
 import sys
 import argparse
 import importlib
-import numpy as np
+from pathlib import Path
 
-# Dataset generators, one per struct. Each yields rows with values for the columns it lists.
-# Columns must be named like data members of the struct, since main.cpp maps the header row
-# of a dataset to the members of the struct by name.
-
-
-def generate_particles(ngen, seed):
+def find_modules(folder):
     """
-    Generate PtEtaPhiE vectors.
-    Based on https://github.com/root-project/root/blob/654a2c8eadac3409a65dc017279666e1cd5ccb6d/math/mathcore/test/stress/VectorTest.h#L43
+    Map names to the modules in folder, e.g. struct names to dataset_generators/ modules.
+
+    The name is derived from the file name (snake_case -> CamelCase, e.g. sub_particle.py ->
+    SubParticle; CamelCase names like InvariantMassSequential.py are kept as they are)
+    instead of read from the module, so that listing the choices does not import every
+    module and its dependencies.
     """
-    # Imported here, so that generating validation data does not need scipy
-    import scipy.stats
-
-    np.random.seed(seed)
-    for i in range(ngen):
-        pt = np.random.exponential(scale=10.0)
-        eta = np.random.uniform(-5.0, 5.0)
-        phi = np.random.rand() * 3.1415926535897931
-        if i % 50 == 0:
-            m = np.random.uniform(0.0, 10.0)
-        else:
-            m = scipy.stats.rel_breitwigner.rvs(1.0, 0.01)
-        e = np.sqrt((m**2) + (pt * np.cosh(eta)) ** 2)
-        yield [pt, eta, phi, e]
+    package_dir = Path(__file__).resolve().parent / folder
+    return {
+        "".join(part[:1].upper() + part[1:] for part in path.stem.split("_")): f"{folder}.{path.stem}"
+        for path in sorted(package_dir.glob("*.py"))
+        # Skips __init__.py and private helper modules
+        if not path.stem.startswith("_")
+    }
 
 
-# struct name -> (columns, generator)
-DATASET_GENERATORS = {
-    "Particle": (["pt", "eta", "phi", "e"], generate_particles),
-}
+# struct name -> module in dataset_generators/ with its generator
+DATASET_MODULES = find_modules("dataset_generators")
 
 # benchmark name -> module in validation/ with its reference implementation
-VALIDATION_MODULES = {
-    "InvariantMassSequential": "validation.invariant_mass",
-    "DeltaR2Pairwise": "validation.delta_r2",
-}
-
+VALIDATION_MODULES = find_modules("validation")
 
 def generate_dataset(args):
-    columns, generator = DATASET_GENERATORS[args.struct]
+    # Imported here, so that generating validation data does not need numpy/scipy
+    module = importlib.import_module(DATASET_MODULES[args.struct])
 
     print(f"Generating dataset with {args.ngen} {args.struct} elements to {args.output}")
     with open(args.output, "w") as dataset_file:
-        dataset_file.write(",".join(columns) + "\n")
-        for row in generator(args.ngen, args.seed):
+        dataset_file.write(",".join(module.COLUMNS) + "\n")
+        for row in module.generate(args.ngen, args.seed):
             dataset_file.write(",".join(str(v) for v in row) + "\n")
             dataset_file.flush()
 
@@ -56,7 +43,14 @@ def generate_validation(args):
     for benchmark in args.benchmark:
         # Imported here, so that generating datasets does not need ROOT
         module = importlib.import_module(VALIDATION_MODULES[benchmark])
-        inputs = [args.input1, args.input2 or args.input1][: module.NUM_INPUTS]
+
+        # Same list file format as main's --input: relative paths are relative to the list file
+        list_dir = Path(args.input).parent
+        with open(args.input, "r") as input_files:
+            inputs = [str(list_dir / line.strip()) for line in input_files if line.strip()]
+        if len(inputs) < module.NUM_INPUTS:
+            sys.exit(f"{benchmark} needs {module.NUM_INPUTS} input datasets, {args.input} lists {len(inputs)}")
+        inputs = inputs[: module.NUM_INPUTS]
         module.generate(inputs, args.input_size)
 
 
@@ -70,9 +64,9 @@ def parse_args(args):
     gen_dataset.add_argument(
         "-s",
         "--struct",
-        choices=DATASET_GENERATORS.keys(),
-        default="Particle",
-        help="Struct to generate elements of (default: Particle)",
+        choices=DATASET_MODULES.keys(),
+        required=True,
+        help="Struct to generate elements of"
     )
     gen_dataset.add_argument(
         "-n",
@@ -104,14 +98,7 @@ def parse_args(args):
         help="Maximum number of input entries to use (default: all)",
     )
     gen_validation.add_argument(
-        "-i1", "--input1", type=str, help="First input dataset file", required=True
-    )
-    gen_validation.add_argument(
-        "-i2",
-        "--input2",
-        type=str,
-        help="Second input dataset file (default: the first one)",
-        required=False,
+        "-i", "--input", type=str, help="Input list file", required=True
     )
     gen_validation.add_argument(
         "-b",

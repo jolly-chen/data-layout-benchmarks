@@ -2,7 +2,7 @@ import ROOT
 
 from pathlib import Path
 
-from .common import read_columns
+from .__common import read_columns
 
 NAME = "InvariantMassSequential"
 NUM_INPUTS = 2

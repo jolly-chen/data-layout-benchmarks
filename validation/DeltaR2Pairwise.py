@@ -2,7 +2,7 @@ import ROOT
 
 from pathlib import Path
 
-from .common import read_columns
+from .__common import read_columns
 
 NAME = "DeltaR2Pairwise"
 NUM_INPUTS = 1

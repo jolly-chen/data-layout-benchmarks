@@ -5,7 +5,7 @@ This benchmark suite enables systematic studies on the performance impact of dif
 ## Overview
 The benchmark suite consists of 4 main parts, which only interact through small interfaces, so each can be replaced independently:
 1. A **set of benchmark kernels** that perform computations on a data structure (`benchmarks.h`).
-2. A **data layout generator** that generates different data layouts for a data structure given by a data specification (`layouts/`).
+2. A **data layout generator** that generates different data layouts for a data structure given by a data specification (`layouts/`). **The generator is currently limited to structures with 10 fields.**
 3. An **input parser** that reads datasets into any data structure, matching CSV columns to data members by name (`datasets.h`).
 4. A **benchmark driver** that runs every kernel on every generated layout of the data structure the kernel works on (`main.cpp`).
 
@@ -23,15 +23,15 @@ The driver finds the generated layouts by reflection, so it needs no changes whe
   - `layout_helpers.h`: the helpers used by the generated containers; the `LayoutOf<C, T>` concept that every container must satisfy (any other layout implementation that satisfies it can be benchmarked too); and `ForEachLayout<T>(f)`, which calls `f` for every generated container of `T`. The driver uses `ForEachLayout` to find the layouts a kernel runs on.
   - `specs/`: data specifications.
 - (3) `datasets.h`: reads CSV datasets into `std::vector<T>` for any data structure `T`, using reflection to map the columns in the header row to data members.
-- (4) `main.cpp`: The driver that reads the input data, registers every benchmark in `bench::AllKernels` for every generated layout of its data structure, runs them, and validates the results.
+- (4) `generate_dataset.py`, `dataset_generators`, `validation`: used to generate datasets for input and validation; see [Input Data](#input-data).
+- (5) `main.cpp`: The driver that reads the input data, registers every benchmark in `bench::AllKernels` for every generated layout of its data structure, runs them, and validates the results.
   - *output*: one result per benchmark, layout and problem size. Its name is `<benchmark>_<layout>`, e.g., `InvariantMassSequential_PartitionedContainer0123456`, and its counters are `problem_size` (elements), `bytes_for_all` (bytes of all input and output containers), `target_bytes` (the cache-based size it was chosen for), and with `--validation`, `validated` (1 = matches the validation data, -1 = does not, 0 = no validation data for this size).
 - `tests/`: tests of the framework itself; see [Tests](#tests).
-- `plot_results.py`: A script that contains several methods to plot the results of the benchmarks as a scatter plot or histogram. It reads an earlier CSV format of the results.
+- `plot_results.py`: A script that contains several methods to plot the results of the benchmarks as a scatter plot or histogram. It reads an earlier CSV format of the results. TODO: update to support the JSON format
 
 Miscellaneous:
-- `generate_dataset.py`: generates input datasets (with a header row) and validation data for the benchmarks. See `--help` for more options on how to run the dataset generator. Generating validation data needs [ROOT](https://root.cern) with Python bindings; the reference implementations are in `validation/`, one module per kernel.
 - `run_in_batches.sh`: For data structures with many fields, the number of possible data layouts can be very large. This script compiles and runs the benchmarks in batches that contain a subset of possible data layouts to avoid running out of memory when compiling the generated data structures.
-- `docker/Dockerfile`: A Dockerfile that sets up the environment for running the benchmarks in a docker container.
+- `docker/Dockerfile`: A Dockerfile that sets up the environment for running the benchmarks in a docker container. TODO: the Dockerfile is outdated and needs to be updated.
 
 ## Requirements
 To compile the benchmarks, you need to have the following installed:
@@ -57,14 +57,18 @@ likwid-pin -C <core_num> ./main --input <input list file> [--validation <validat
 ```
 Run `layouts/generate_datastructures.py --help` for more options on how to run the data structure generator. Run `./main --help` for more options on how to run the benchmarks. All other options are passed to google benchmark, e.g., `--benchmark_filter`, `--benchmark_repetitions` and `--benchmark_perf_counters` to gather hardware performance counters (this needs google benchmark built with `-DBENCHMARK_ENABLE_LIBPFM=ON` and [libpfm4](https://perfmon2.sourceforge.net/)); see its [user guide](https://github.com/google/benchmark/blob/main/docs/user_guide.md).
 
+Running `./main` with `likwid-pin -C <core_num>` pins the execution of benchmarks to a specific core and is recommended to minimise benchmarking noise resulting from thread migration.
+
 #### Input data
-`--input` takes a *list file* with the path of one dataset per line; relative paths are relative to the directory of the list file. A benchmark that reads two arrays (e.g., `InvariantMassSequential`) reads the first dataset into its first container and the second into its second. Each dataset is a CSV file:
+`./main --input` takes a *list file* with the path of one dataset per line; relative paths are relative to the directory of the list file. A benchmark that reads two arrays (e.g., `InvariantMassSequential`) reads the first dataset into its first container and the second into its second. Each dataset is a CSV file:
 - The first row is a header with the names of data members of the data structure, e.g., `pt,eta,phi,e` for `Particle`. Columns can be in any order; data members without a column are zero-initialized. Only data members with arithmetic types can be read.
 - Each following row holds the values of one element. A dataset needs at least as many rows as the largest problem size; `main` reports how many rows it needs if a dataset is too short.
 
 For benchmarks on different data structures, give a list file per data structure with `--input <Struct>=<list file>`, e.g., `--input Particle=particle_files --input Cell=cell_files`. A list file without `<Struct>=` is used for every data structure that has no list file of its own. `main` exits with an error if no benchmark reads a `<Struct>` given this way, e.g., because of a typo.
 
-The datasets can be generated using `generate_dataset.py dataset` or downloaded using the following links:
+`generate_dataset.py dataset` generates input datasets (with a header row) for the data used in the benchmarks. The implementations for the generators of specific data structures are in `dataset_generators`. See `--help` for more options on how to run the dataset generator.
+
+Some datasets can be downloaded using the following links:
 - https://cernbox.cern.ch/remote.php/dav/public-files/qqvSQoyp3Y4VFff/3m.zip (3 million particles)
 - https://cernbox.cern.ch/remote.php/dav/public-files/qqvSQoyp3Y4VFff/3m_v2.zip (3 million particles, version 2)
 - https://cernbox.cern.ch/remote.php/dav/public-files/qqvSQoyp3Y4VFff/10.zip (10 particles)

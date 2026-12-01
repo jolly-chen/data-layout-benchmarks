@@ -102,7 +102,7 @@ bool SetMember(T &obj, int idx, std::string_view token) {
 
 } // namespace datasets_detail
 
-/* Read the first rows rows of the CSV file at path into a vector of T.
+/* Read the first `rows` rows of a single CSV file at `path` into a vector of `T`.
  *
  * The first line of the file must be a header row with the names of data
  * members of T, e.g. "pt,eta,phi,e". Each following line holds the values for
@@ -169,7 +169,7 @@ std::vector<T> ReadCsv(const std::string &path, size_t rows) {
   return data;
 }
 
-/* Read every dataset listed in list_file (one path per line) with ReadCsv<T>.
+/* Read every CSV dataset listed in list_file (one path per line) with ReadCsv<T>.
  * Relative paths are relative to the directory of list_file. */
 template <class T>
 std::vector<std::vector<T>> LoadCsv(const std::string &list_file, size_t rows) {
@@ -186,7 +186,7 @@ std::vector<std::vector<T>> LoadCsv(const std::string &list_file, size_t rows) {
   return data;
 }
 
-/* Input data for the benchmarks, one set of datasets per element type.
+/* Input data for the benchmarks, one set of datasets (list_file) per element type.
  *
  * Benchmarks first declare what they need with Reserve<T>(rows, files); Load()
  * then reads each type once, with the largest number of rows any benchmark
@@ -201,6 +201,7 @@ public:
   /* Use list_file for the datasets of every struct without its own list file. */
   void SetDefaultListFile(std::string list_file) { default_list_file = std::move(list_file); }
 
+  /* Declare how many values and input files are needed for element type `T` */
   template <class T>
   void Reserve(size_t rows, size_t files) {
     auto &entry = entries[std::string(std::meta::identifier_of(^^T))];
@@ -231,6 +232,7 @@ public:
     }
   }
 
+  /* Returns already loaded data. */
   template <class T>
   const std::vector<std::vector<T>> &Get() const {
     constexpr std::string_view type_name = std::meta::identifier_of(^^T);
